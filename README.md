@@ -49,8 +49,8 @@ The long window shows that the problem matters. The short window makes the alert
 - **Alert rules are tested like code.** `promtool` runs unit tests against the rules exactly as Helm renders them.
 - **Missing data pages too.** Burn-rate alerts stay silent without metrics, so a separate alert covers that.
 - **Least privilege.** Containers run as non-root with a read-only filesystem. Prometheus can only read pods in the
-  app's namespace, and a NetworkPolicy is included to limit
-  who can reach the app.
+  app's namespace, and a NetworkPolicy limits who can
+  reach the app.
 
 ## Setup
 
@@ -83,29 +83,26 @@ helm rollback demo-app --namespace demo
 | --- | --- |
 | `scripts/test.sh` | App unit tests, chart linting, Kubernetes schema validation, alert rule unit tests |
 | `scripts/scan.sh` | Trivy scan of the manifests, the Dockerfile and the image |
+| `scripts/check-network-policy.sh` | A pod outside the allowed list cannot call the app |
 | `scripts/e2e.sh` | Bad release, page and rollback on a real cluster |
 
-GitHub Actions is set up to run all three on every pull request.
+GitHub Actions is set up to run all of them on every pull request.
 
 ## Test status
 
-Run on 27 December 2026, on Linux with kind 0.33 and Kubernetes 1.37.
+Run on 27 December 2026, on a local Linux machine and on GitHub Actions, with kind 0.33.
 
 **Tested**
 
-- `scripts/test.sh` passes: 4 app tests and 6 alert rule scenarios.
-- `scripts/e2e.sh` passes. In that run the page reached Alertmanager 157 seconds after the bad release was live, and
-  cleared 253 seconds after the rollback.
-- A slow release (`fault.extraLatency=400ms`) fires the latency page.
-- Trivy finds no HIGH or CRITICAL issues in the manifests, the Dockerfile or the app image.
+- All three GitHub Actions jobs pass: tests, scan, and the bad release on a real cluster.
+- The page reached Alertmanager 157 seconds after the bad release was live locally, and 167 seconds after on GitHub.
+  Both times it cleared 253 seconds after the rollback.
+- A pod outside the allowed list cannot reach the app (`scripts/check-network-policy.sh`, on GitHub Actions).
+- A slow release (`fault.extraLatency=400ms`) fires the latency page. This was tested locally only.
+- Trivy finds no fixable HIGH or CRITICAL issues in the manifests, the Dockerfile or the app image.
 
 **Not tested**
 
-- The GitHub Actions workflow has only been linted with `actionlint`. It has not run on GitHub yet.
-- The NetworkPolicy was not enforced on the test machine, because its kernel lacks a feature that kind's network plugin
-  needs. The policy passes schema validation, but blocking is unproven.
-- `up.sh` ran with extra image build and kind settings that the test machine needed. `scan.sh` has not run as a
-  script; its Trivy scans were run one by one.
 - The setup steps have not been tried on macOS or Windows.
 - The 1-day and 3-day alert windows were only checked with simulated data.
 
@@ -124,6 +121,6 @@ app/                 demo service and load generator (Go)
 charts/demo-app/     Helm chart for the service
 charts/monitoring/   Helm chart for Prometheus, Alertmanager, Grafana and the SLO rules
 tests/               alert rule unit tests
-scripts/             up, down, test, scan and e2e
+scripts/             setup, tests and scans
 docs/runbook.md      what to do when an alert fires
 ```
