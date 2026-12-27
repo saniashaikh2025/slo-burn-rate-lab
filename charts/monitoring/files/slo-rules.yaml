@@ -1,0 +1,58 @@
+{{- $sel := `job="demo-app"` -}}
+{{- $slo := .Values.slo -}}
+groups:
+  - name: slo-recording
+    rules:
+      {{- range $w := list "5m" "30m" "1h" "2h" "6h" "1d" "3d" "30d" }}
+      # Share of requests that failed. "or vector(0)" covers the time before the first error.
+      - record: slo:error_ratio:rate{{ $w }}
+        labels: { slo: availability }
+        expr: |
+          (sum(rate(http_request_duration_seconds_count{ {{- $sel }}, code=~"5.."}[{{ $w }}])) or vector(0))
+          /
+          sum(rate(http_request_duration_seconds_count{ {{- $sel }}}[{{ $w }}]))
+      # Share of successful requests that were too slow.
+      - record: slo:error_ratio:rate{{ $w }}
+        labels: { slo: latency }
+        expr: |
+          1 - (
+            sum(rate(http_request_duration_seconds_bucket{ {{- $sel }}, code!~"5..", le="{{ $slo.latencyThreshold }}"}[{{ $w }}]))
+            /
+            sum(rate(http_request_duration_seconds_count{ {{- $sel }}, code!~"5.."}[{{ $w }}]))
+          )
+      {{- end }}
+      - record: slo:objective
+        labels: { slo: availability }
+        expr: vector({{ $slo.availability }})
+      - record: slo:objective
+        labels: { slo: latency }
+        expr: vector({{ $slo.latency }})
+      # 1 means an untouched 30-day budget; below 0 means the SLO is missed.
+      - record: slo:error_budget_remaining:ratio
+        expr: 1 - slo:error_ratio:rate30d / (1 - slo:objective)
+
+  - name: slo-alerts
+    rules:
+      {{- range .Values.burnRateAlerts }}
+      - alert: ErrorBudget{{ .name }}
+        expr: |
+          slo:error_ratio:rate{{ .long }} / (1 - slo:objective) > {{ .factor }}
+          and
+          slo:error_ratio:rate{{ .short }} / (1 - slo:objective) > {{ .factor }}
+        for: {{ .for }}
+        labels:
+          severity: {{ .severity }}
+        annotations:
+          summary: "The {{ `{{ $labels.slo }}` }} error budget is burning {{ `{{ $value | humanize }}` }} times faster than the SLO allows"
+          description: "Over {{ .factor }}x in both the {{ .long }} and {{ .short }} windows."
+          runbook: docs/runbook.md
+      {{- end }}
+      # Without data the alerts above stay silent, so missing data needs its own alert.
+      - alert: SLOMetricsMissing
+        expr: absent(rate(http_request_duration_seconds_count{ {{- $sel }}}[5m]))
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "Prometheus has no request metrics from demo-app"
+          runbook: docs/runbook.md

@@ -1,0 +1,22 @@
+images:
+  prometheus: prom/prometheus:v3.17.0
+  alertmanager: prom/alertmanager:v0.35.1
+  grafana: grafana/grafana:13.4.1
+
+# Namespace that Prometheus discovers pods in.
+appNamespace: demo
+
+# Targets over a rolling 30 days. The rules, alerts and dashboard all read these.
+slo:
+  availability: 0.995 # share of requests that do not return a 5xx
+  latency: 0.99 # share of successful requests faster than latencyThreshold
+  latencyThreshold: "0.3" # seconds; must match a histogram bucket in the app
+
+# Multi-window, multi-burn-rate alerts, using the factors in the Google SRE Workbook.
+# An alert needs both windows over the limit: the long one shows that the burn
+# matters, and the short one that it is still happening.
+burnRateAlerts:
+  - { name: FastBurn, severity: page, long: 1h, short: 5m, factor: 14.4, for: 2m }
+  - { name: MediumBurn, severity: page, long: 6h, short: 30m, factor: 6, for: 5m }
+  - { name: SlowBurn, severity: ticket, long: 1d, short: 2h, factor: 3, for: 15m }
+  - { name: VerySlowBurn, severity: ticket, long: 3d, short: 6h, factor: 1, for: 30m }

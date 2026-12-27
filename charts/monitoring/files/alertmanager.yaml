@@ -1,0 +1,16 @@
+# Alerts show in the Alertmanager UI only. To notify a real channel, add a
+# receiver whose credentials come from a mounted Secret (for example
+# slack_configs with api_url_file), never from this file.
+route:
+  receiver: ui-only
+  group_by: [alertname, slo]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+receivers:
+  - name: ui-only
+inhibit_rules:
+  # A page about an SLO silences the tickets about the same SLO.
+  - source_matchers: [severity="page"]
+    target_matchers: [severity="ticket"]
+    equal: [slo]

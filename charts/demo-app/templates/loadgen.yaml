@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loadgen
+  labels: &labels
+    app.kubernetes.io/name: loadgen
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: *labels
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      {{- include "demo-app.podSecurity" . | nindent 6 }}
+      containers:
+        - name: loadgen
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["loadgen"]
+          env:
+            - name: TARGET_URL
+              value: http://demo-app/work
+            - name: RPS
+              value: {{ .Values.loadgen.requestsPerSecond | quote }}
+          resources:
+            requests: { cpu: 25m, memory: 32Mi }
+            limits: { cpu: 250m, memory: 64Mi }
+          {{- include "demo-app.containerSecurity" . | nindent 10 }}

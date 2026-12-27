@@ -1,0 +1,17 @@
+image:
+  repository: slo-demo-app
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+replicas: 2
+
+# Set these on an upgrade to simulate a bad release.
+fault:
+  errorRate: 0 # share of requests that return HTTP 500, 0 to 1
+  extraLatency: 0s # added to every request
+
+loadgen:
+  requestsPerSecond: 20
+
+# Namespace that is allowed to scrape metrics.
+monitoringNamespace: monitoring

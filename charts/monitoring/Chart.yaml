@@ -1,0 +1,6 @@
+apiVersion: v2
+name: monitoring
+description: Prometheus, Alertmanager and Grafana with SLO burn-rate rules
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
